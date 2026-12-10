@@ -1,4 +1,4 @@
-import {draw, joint} from './street.js'
+import {draw, joint, ready} from './street.js'
 import {openMemory} from './memory.js'
 
 const byId = id => document.getElementById(id)
@@ -14,11 +14,16 @@ const defaultLine = 'On this block, the lamp by the bell had gone out.'
 const farLine = 'This time, the bell answered from the far end of the block.'
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const moves = new Map()
-const keys = new Map([['KeyA',-1],['ArrowLeft',-1],['KeyD',1],['ArrowRight',1]])
+const keys = new Map([
+  ['KeyA',[-1,0]],['ArrowLeft',[-1,0]],['KeyD',[1,0]],['ArrowRight',[1,0]],
+  ['KeyW',[0,-1]],['ArrowUp',[0,-1]],['KeyS',[0,1]],['ArrowDown',[0,1]],
+])
 const fresh = () => ({depth:0, encountered:false, paused:false, returned:false, finished:false, cue:'unchanged', vignette:'', source:'scripted'})
 let walk = fresh()
 let x = start
-let facing = 1
+let z = 10
+let heading = 0
+let exploring = false
 let distance = 0
 let fold = -1
 let pausedTime = 0
@@ -31,7 +36,6 @@ let sound = false
 let motion = false
 let memory
 let generation = 0
-let hasMoved = false
 
 function announce(text) {
   moment.textContent = text
@@ -92,8 +96,9 @@ function startOver() {
   pausedTime=0
   answered=false
   signal=0
-  facing=1
-  hasMoved=false
+  z=10
+  heading=0
+  exploring=false
   moves.clear()
   stage.classList.remove('walking')
   moment.textContent=''
@@ -116,8 +121,14 @@ function complete() {
 }
 
 byId('again').addEventListener('click', async () => {
-  await memory?.clearWalk()
+  if(memory && !await memory.clearWalk()) return
   startOver()
+  byId('right').focus()
+})
+
+byId('explore').addEventListener('click',()=>{
+  exploring=true
+  ending.hidden=true
   byId('right').focus()
 })
 
@@ -133,7 +144,7 @@ window.addEventListener('keyup', event=>moves.delete(event.code))
 window.addEventListener('blur',()=>moves.clear())
 document.addEventListener('visibilitychange',()=>{if(document.hidden) moves.clear()})
 
-for(const [id,direction] of [['left',-1],['right',1]]) {
+for(const [id,direction] of [['left',[-1,0]],['right',[1,0]],['up',[0,-1]],['down',[0,1]]]) {
   const button=byId(id)
   button.addEventListener('pointerdown',event=>{
     if(event.button!==0) return
@@ -158,7 +169,7 @@ for(const [id,direction] of [['left',-1],['right',1]]) {
 }
 
 function checkBell(direction,dt) {
-  const delta=Math.abs(x-bellAt)
+  const delta=Math.hypot(x-bellAt,(z-10)*2.6)
   if(delta<7 && !walk.encountered) {
     walk.encountered=true
     ring(false)
@@ -198,24 +209,33 @@ function update(dt) {
     if(fold>=1) {
       fold=-1
       x=start
+      z=10
       byId('layer').textContent='ONE LEVEL WITHIN'
     }
     return
   }
-  if(walk.finished) return
-  const direction=Math.sign([...moves.values()].reduce((a,b)=>a+b,0))
-  const next=Math.max(35,Math.min(finish,x+direction*dt*speed))
-  motion=x!==next
+  motion=false
+  if(walk.finished&&!exploring) return
+  const [mx,mz]=[...moves.values()].reduce(([a,b],[dx,dz])=>[a+dx,b+dz],[0,0]).map(Math.sign)
+  const direction=Math.hypot(mx,mz)
+  const pace=direction?dt*speed/direction:0
+  let next=Math.max(35,Math.min(491,x+mx*pace))
+  let nextZ=Math.max(-37,Math.min(34,z+mz*pace*.32))
+  if (insidePlinth(next,nextZ)) {
+    if (!insidePlinth(next,z)) nextZ=z
+    else next=x
+  }
+  motion=x!==next||z!==nextZ
   if(motion) {
-    hasMoved=true
     stage.classList.add('walking')
-    facing=direction
-    distance+=Math.abs(next-x)
+    heading=Math.atan2(-mz,mx)
+    distance+=Math.hypot(next-x,(nextZ-z)/.32)
     x=next
+    z=nextZ
   }
   if(!walk.depth) {
     checkBell(direction,dt)
-    if(x>=joint[0]) enterFold()
+    if(x>=joint[0]&&x<421&&z>=-6&&z<=12) enterFold()
     return
   }
   if(!answered && x>=(walk.cue==='bell_farther'?400:bellAt)) {
@@ -223,7 +243,12 @@ function update(dt) {
     ring(walk.cue==='bell_farther')
     announce(walk.cue==='bell_farther'?'A bell farther down the block.':'A bell beside the dark lamp.')
   }
-  if(x>=finish) complete()
+  if(!walk.finished&&x>=finish&&z>-8&&z<16) complete()
+}
+
+function insidePlinth(x,z) {
+  const px=(x-start)*.32
+  return px>18&&px<46&&z>-40&&z<-18
 }
 
 let last=performance.now()
@@ -232,18 +257,24 @@ function loop(now) {
   last=now
   update(dt)
   const frame=motion?1+Math.floor(distance/2.5)%4:0
-  draw({x,depth:walk.depth,facing,frame,fold,signal})
+  draw({x,z,depth:walk.depth,heading,frame,fold,signal,cue:walk.cue,clock:now/1000})
   requestAnimationFrame(loop)
 }
-draw({x,depth:0,frame:0,facing:1,fold:-1,signal:0})
-requestAnimationFrame(loop)
+ready.then(()=>{
+  document.body.classList.add('ready')
+  requestAnimationFrame(loop)
+}).catch(()=>{
+  document.querySelector('#loading').textContent='The street could not load. Reload to try again.'
+})
 
 memory=openMemory({
   readWalk:()=>structuredClone(walk),
   generation:()=>generation,
   restore(saved) {
-    if(hasMoved) return false
     walk={...fresh(),...saved}
+    fold=-1
+    x=start
+    z=10
     leftBell=walk.paused
     if(walk.depth||walk.encountered) {
       if(walk.depth) byId('layer').textContent='ONE LEVEL WITHIN'

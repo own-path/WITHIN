@@ -3,37 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#11191f">
-<meta name="description" content="A short playable walk beneath Toronto’s CN Tower. Follow the streetcar rail into a street within the street.">
+<meta name="theme-color" content="#10191f">
+<meta name="description" content="A playable 3D walk under Toronto’s CN Tower. Follow a streetcar rail into a street within the street.">
 <meta property="og:title" content="WITHIN: The Second Track">
-<meta property="og:description" content="Follow the streetcar rail into a street within the street.">
+<meta property="og:description" content="Follow a streetcar rail into a street within the street.">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="preload" href="./assets/cn-tower.png" as="image">
+<link rel="preload" href="./assets/traveler.png" as="image">
 <link rel="stylesheet" href="./style.css">
 <title>WITHIN: The Second Track</title>
 </head>
 <body>
 <main class="game">
-  <header class="top">
-    <div class="place"><span></span> TORONTO <i></i> CN TOWER</div>
-    <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
-  </header>
   <section class="stage" aria-label="The street beneath the CN Tower">
-    <canvas id="street" width="480" height="270" aria-label="Pixel-art street with a traveler, the CN Tower, and streetcar rails"></canvas>
-    <div class="title"><h1>WITHIN</h1><p>The Second Track</p></div>
+    <canvas id="street" width="768" height="432" aria-label="3D Toronto street with a traveler, the CN Tower, and streetcar rails"></canvas>
+    <p id="loading" role="status">Loading the street…</p>
+    <div class="title"><h1>Within</h1><p>The Second Track</p></div>
     <div class="street-label" id="layer">STREET LEVEL</div>
     <div id="moment" class="moment" role="status"></div>
     <div id="ending" class="ending" hidden>
       <h2>End of the line</h2>
       <p id="last-line"></p>
+      <button id="explore" type="button">Keep exploring</button>
       <button id="again" type="button">Walk again</button>
     </div>
   </section>
+  <header class="top">
+    <div class="place"><span></span> Toronto <i></i> CN Tower</div>
+    <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+  </header>
   <footer class="bottom">
     <div class="direction" aria-label="Touch movement controls">
+      <button id="up" type="button" aria-label="Hold to walk up">↑</button>
       <button id="left" type="button" aria-label="Hold to walk left">←</button>
+      <button id="down" type="button" aria-label="Hold to walk down">↓</button>
       <button id="right" type="button" aria-label="Hold to walk right">→</button>
     </div>
-    <p class="instructions" id="instructions">Follow the rails <span>·</span> A / D or arrow keys</p>
+    <p class="instructions" id="instructions"><kbd>W A S D</kbd><span> or </span><kbd>↑ ← ↓ →</kbd><span> to walk</span></p>
     <button id="memory" class="quiet" type="button" aria-pressed="false">Story memory off</button>
   </footer>
   <div class="memory-panel" id="memory-panel" hidden>
