@@ -108,7 +108,9 @@ export function openMemory(game) {
     show('Erasing saved walk…')
     try {
       await pending
-      await request(walks,{method:'DELETE'},await auth())
+      const token=await auth()
+      const [saved]=await request(walks+'?select=session_id',{cache:'no-store'},token)
+      if(saved) await request(walks+'?session_id=eq.'+saved.session_id,{method:'DELETE'},token)
       row=undefined
       if(disable) {
         localStorage.removeItem(authKey)
@@ -163,5 +165,23 @@ export function openMemory(game) {
       void story(saved,game.generation(),revision)
     })().catch(()=>show('Could not restore the saved walk. Story: scripted vignette.'))
   }
-  return {save,clearWalk}
+  async function landmark(id) {
+    if(!enabled||busy) return null
+    const version=revision
+    try {
+      await pending
+      if(!enabled||version!==revision)return null
+      const token=await auth()
+      if(!row) await put(game.readWalk(),token)
+      const cue=await request('/functions/v1/within-story',{
+        method:'POST',body:JSON.stringify({session_id:row.session_id,landmark_id:id}),
+        signal:AbortSignal.timeout(6500),
+      },token)
+      if(version===revision&&Number.isInteger(cue?.index))return cue
+    } catch {
+      return null
+    }
+    return null
+  }
+  return {save,clearWalk,landmark}
 }
