@@ -242,41 +242,79 @@ function makeTram() {
   return tram
 }
 
+// Open-world Paris: a grid of boulevards and cross streets around the Champ de Mars,
+// with the Seine quay and tram along the south edge. Walk anywhere that isn't a building.
+const AVENUES = [-60, 0, 60, 120, 180]          // x centres of north-south streets (width 14)
+const STREETS = [8, -52, -112, -172]            // z centres of east-west streets (width 14; z=8 is the quay road)
+const MIN_X = -90, MAX_X = 210, MIN_Z = -200, MAX_Z = 20
+const PARK = {x0: 7, x1: 113, z0: -105, z1: -15}  // Champ de Mars (Eiffel at its centre)
+
 export function buildParis() {
   poolMaterial ??= new MeshBasicMaterial({map: poolTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2})
   const group = new Group()
-  ground(group)
-  haussmann(group, -24, -46, 26, 5, 14)
-  haussmann(group, 4, -47, 24, 6, 13, '#c4b597')
-  haussmann(group, 90, -47, 26, 5, 14, '#b3a585')
-  haussmann(group, 120, -47, 28, 6, 14, '#c0b293')
-  haussmann(group, 148, -46, 22, 4, 13)
-  const landmark = eiffel(group, 46, -40)
-  cafe(group, -18, -21)
-  cafe(group, 116, -21)
-  metro(group, 78, -20)
-  for (const x of [-34, -4, 16, 72, 98, 136, 158]) planeTree(group, x, -19)
+  const solids = []   // [x0,x1,z0,z1] footprints the traveler can't enter
+  const random = seeded(9917)
+  // Ground: pavement everywhere, roads on the grid, river to the south.
+  block(group, (MIN_X + MAX_X) / 2, -.5, (MIN_Z + MAX_Z) / 2, MAX_X - MIN_X + 20, 1, MAX_Z - MIN_Z + 20, '#575652')
+  for (const x of AVENUES) block(group, x, -.48, (MIN_Z + MAX_Z) / 2, 14, 1, MAX_Z - MIN_Z, '#3a3d40')
+  for (const z of STREETS) block(group, (MIN_X + MAX_X) / 2, -.47, z, MAX_X - MIN_X, 1, 14, '#3a3d40')
+  block(group, (MIN_X + MAX_X) / 2, .2, 16, MAX_X - MIN_X + 20, .5, .5, '#77725f')
+  block(group, (MIN_X + MAX_X) / 2, -3.2, 34, MAX_X - MIN_X + 60, 1, 26, '#13232c')
+  surface(group, (MIN_X + MAX_X) / 2, -2.6, 34, MAX_X - MIN_X + 60, 26, material('#1a3340'))
+  const waves = new InstancedMesh(cube, new MeshBasicMaterial({color: '#c9a86a', transparent: true, opacity: .35}), 120)
+  const m = new Matrix4()
+  for (let i = 0; i < 120; i++) {
+    m.makeScale(1 + random() * 3, .02, .15)
+    m.setPosition(MIN_X - 20 + random() * (MAX_X - MIN_X + 40), -2.55, 24 + random() * 20)
+    waves.setMatrixAt(i, m)
+  }
+  group.add(waves)
+  rails(group, MIN_X - 10, MAX_X + 10, 4)
+  // Champ de Mars lawn, paths and the tower.
+  surface(group, (PARK.x0 + PARK.x1) / 2, .02, (PARK.z0 + PARK.z1) / 2, PARK.x1 - PARK.x0, PARK.z1 - PARK.z0, material('#3b4d3a'))
+  surface(group, (PARK.x0 + PARK.x1) / 2, .03, (PARK.z0 + PARK.z1) / 2, 8, PARK.z1 - PARK.z0, material('#8a7f68'))
+  surface(group, (PARK.x0 + PARK.x1) / 2, .03, (PARK.z0 + PARK.z1) / 2, PARK.x1 - PARK.x0, 6, material('#8a7f68'))
+  const landmark = eiffel(group, 60, -60)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) solids.push([60 + sx * 14 - 2.5, 60 + sx * 14 + 2.5, -60 + sz * 14 - 2.5, -60 + sz * 14 + 2.5])
+  for (const [x, z] of [[20, -30], [100, -30], [20, -92], [100, -92], [35, -45], [85, -78]]) planeTree(group, x, z)
+  // City blocks: Haussmann buildings filling every cell that isn't the park.
+  const xs = [MIN_X, ...AVENUES, MAX_X], zs = [MAX_Z, ...STREETS.slice(1), MIN_Z]
+  const stones = ['#b9ab8c', '#c4b597', '#b3a585', '#c0b293']
+  for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < zs.length - 1; b++) {
+    const x0 = xs[a] + 13, x1 = xs[a + 1] - 13, z1 = (b === 0 ? STREETS[0] : zs[b]) - (b === 0 ? 13 : 13), z0 = zs[b + 1] + 13
+    if (x1 - x0 < 10 || z1 - z0 < 10) continue
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
+    if (cx > PARK.x0 && cx < PARK.x1 && cz > PARK.z0 && cz < PARK.z1) continue
+    const w = x1 - x0, d = z1 - z0
+    haussmann(group, cx, cz, w, 3 + Math.floor(random() * 4), d, stones[(a + b) % 4])
+    solids.push([x0 - .5, x1 + .5, z0 - .5, z1 + 1.5])
+    if ((a + b) % 3 === 0) cafe(group, cx, z1 + 2)
+  }
+  metro(group, 30, -2)
+  metro(group, 150, -118)
+  // Lamps along every street.
   const lamps = []
-  for (const [x, z] of [[-26, -14], [8, -14], [34, -14], [62, -14], [92, -14], [128, -14], [-10, 14], [30, 14], [70, 14], [110, 14], [150, 14]]) {
-    lamps.push(lamp(group, x, z))
-  }
-  for (const x of [-19, 39, 59, 80, 116, 140]) {
-    block(group, x, 3.25, -13, .15, 6.3, .2, '#3f4a44')
-    block(group, x, 6.27, -2, .11, .11, 22, '#3f4a44')
-  }
-  for (const z of [-8, 4]) block(group, 53, 6.28, z, 210, .055, .055, '#5c6258')
+  for (const x of AVENUES) for (let z = MIN_Z + 15; z < MAX_Z; z += 30) lamps.push(lamp(group, x + 8, z))
+  for (const z of STREETS.slice(1)) for (let x = MIN_X + 15; x < MAX_X; x += 30) lamps.push(lamp(group, x, z + 8))
+  for (let x = MIN_X + 5; x < MAX_X; x += 34) lamps.push(lamp(group, x, 14))
   const tram = makeTram()
-  tram.position.set(20, 0, -8)
+  tram.position.set(20, 0, 4)
   group.add(tram)
-  const spawn = {x: -30, z: 10}
-  const bounds = {minX: -45, maxX: 160, minZ: -13, maxZ: 14}
+  const spawn = {x: 30, z: 10}
+  const bounds = {minX: MIN_X, maxX: MAX_X, minZ: MIN_Z, maxZ: 14}
+
+  // True where the traveler may stand: inside the map and outside every footprint.
+  function walkable(x, z) {
+    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false
+    for (const [x0, x1, z0, z1] of solids) if (x > x0 && x < x1 && z > z0 && z < z1) return false
+    return true
+  }
 
   function update(seconds, reducedMotion = false) {
-    if (!reducedMotion) tram.position.x = -40 + ((seconds * 4) % 220)
-    // Hourly-style sparkle on the tower, softened for reduced motion.
+    if (!reducedMotion) tram.position.x = MIN_X - 20 + ((seconds * 4) % (MAX_X - MIN_X + 40))
     for (const [i, s] of landmark.sparkles.entries()) {
       s.visible = reducedMotion ? true : Math.sin(seconds * 9 + i * 2.3) > .2
     }
   }
-  return {group, landmark, lamps, tram, spawn, bounds, update, fog: '#1a2129', background: '#121a22'}
+  return {group, landmark, lamps, tram, spawn, bounds, walkable, update, fog: '#1a2129', background: '#121a22'}
 }
