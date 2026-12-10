@@ -5,6 +5,8 @@ import {
   NearestFilter, Object3D, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace,
   Vector3, WebGLRenderer,
 } from 'three'
+import {createTraveler} from './traveler.js'
+export {TRAVELERS} from './traveler.js'
 
 export const joint = [367, 0]
 const canvas = document.querySelector('#street')
@@ -38,6 +40,7 @@ let lastRender = 0
 let lastWorld = {}
 let elapsed = 0
 let assetsReady=false
+let lastHero=0
 
 function material(color, flat = false) {
   const key = color+(flat?'!':'')
@@ -301,29 +304,22 @@ scene.add(outer.group,inner.group)
 const switchGroup=new Group()
 tracks(switchGroup,56,87,4,11,.055)
 outer.group.add(switchGroup)
-const traveler=new Group(), torso=new Group()
-traveler.add(torso)
-const legs=[block(traveler,0,.68,-.26,.33,1.31,.33,'#3e4448'),block(traveler,0,.68,.27,.33,1.31,.33,'#333a3e')]
-const boots=[block(traveler,.12,.11,-.26,.56,.22,.41,'#2a3135'),block(traveler,.12,.11,.27,.56,.22,.41,'#252d33')]
-block(torso,-.39,2.13,.55,.58,.69,.3,'#aa5d46')
-block(torso,-.35,2.5,.57,.65,.16,.33,'#b87958')
+const params=new URLSearchParams(location.search)
+const hero=createTraveler(params.get('traveler')||'raincoat')
+const traveler=hero.group
+export const setTraveler=name=>hero.setLook(name)
 scene.add(traveler)
 const playerShadow=surface(scene,0,.058,0,3.3,1.8,shadowMaterial)
 
 export const ready=Promise.all([
   loadPixels('./assets/cn-tower.png',60,25,25,.71,1.06,.71),
-  loadPixels('./assets/traveler.png',18,10,8,.115,.135,.115),
-]).then(([tower,body])=>{
+]).then(([tower])=>{
 
   for(const block of [outer,inner]) {
     const mesh=tower()
     mesh.position.set(32,1.96,-29)
     block.group.add(mesh)
   }
-  const mesh=body()
-  mesh.rotation.y=Math.PI/2
-  mesh.position.y=1.23
-  torso.add(mesh)
   assetsReady=true
 })
 
@@ -390,19 +386,10 @@ export function draw(world) {
   if(fold>=0) traveler.position.copy(playerStart).lerp(playerEnd,t)
   else if(onInner) traveler.position.set(localX*miniatureScale+miniatureOrigin.x,miniatureOrigin.y,z*miniatureScale+miniatureOrigin.z)
   else traveler.position.set(localX,0,z)
-  traveler.scale.setScalar(1.32*(onInner?miniatureScale:zoom))
+  traveler.scale.setScalar(1.5*(onInner?miniatureScale:zoom))
   traveler.rotation.y=heading
-  const gait=[0,.2,.49,-.2,-.49][frame]
-  torso.position.y=frame===2||frame===4?.12:0
-  for(let i=0;i<2;i++){
-    const step=gait*(i===0?1:-1)
-    const lift=Math.max(0,step)*.62
-    legs[i].position.x=step*.65
-    legs[i].position.y=.68+lift
-    legs[i].rotation.z=-step*.45
-    boots[i].position.x=step+.12
-    boots[i].position.y=.11+lift
-  }
+  hero.update({moving:frame>0,time:clock,dt:clock-lastHero})
+  lastHero=clock
   playerShadow.position.copy(traveler.position)
   playerShadow.position.y+=.064*zoom
   playerShadow.scale.set(3.3*zoom,1.8*zoom,1)
