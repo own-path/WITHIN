@@ -167,10 +167,10 @@ export function openMemory(game) {
   }
   async function landmark(id) {
     if(!enabled||busy) return null
-    const version=revision
     try {
       await pending
-      if(!enabled||version!==revision)return null
+      if(!enabled||busy)return null
+      const version=revision
       const token=await auth()
       if(!row) await put(game.readWalk(),token)
       const cue=await request('/functions/v1/within-story',{

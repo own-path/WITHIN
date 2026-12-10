@@ -1,4 +1,4 @@
-import {draw, joint, ready, chooseTraveler, prepareCity, showStreet} from './street.js'
+import {draw, joint, ready, chooseTraveler, prepareCity, activateCity, showStreet} from './street.js'
 import {openMemory} from './memory.js'
 import {cityPlay,enterCity,leaveCity,cityFrame,cityInteract,openCityMap} from './city-play.js'
 import {openGuide} from './guide.js'
@@ -62,7 +62,7 @@ async function selectMode(next) {
   try {
     const data=next==='walk'?null:await prepareCity(next)
     if(version!==transition)return
-    if(data){city=data;enterCity(data)}
+    if(data){activateCity(next);city=data;enterCity(data)}
     else{
       city=undefined
       leaveCity()
