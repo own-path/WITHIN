@@ -43,7 +43,7 @@ let city
 const landing=byId('landing')
 document.body.classList.add('at-landing')
 const guide=openGuide()
-cityPlay(point=>guide.approach(point,memory))
+cityPlay(point=>guide.approach(point,memory),()=>guide.hide())
 let selected=localStorage.getItem('within-traveler')||'cream'
 const choices=[...document.querySelectorAll('input[name="traveler"]')]
 if(!choices.some(choice=>choice.value===selected)) selected='cream'
@@ -379,5 +379,5 @@ memory=openMemory({
     if(walk.finished) byId('last-line').textContent=walk.vignette
     checkpoint()
   },
-  reset:startOver,
+  reset(){startOver();guide.reset();if(city)enterCity(city)},
 })

@@ -13,3 +13,7 @@ The destination screen opens the original walk or a free-roam city. Walk with WA
 - Toronto map, neighbourhoods and TTC route geometry are adapted from City of Toronto Open Data under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-license/). The game uses a selection of TTC routes and stops with gameplay timing.
 - Paris street and arrondissement data © Ville de Paris, [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The adapted Paris database is available in `dist/assets/paris` under the same license. Source datasets are [Filaire de voies](https://opendata.paris.fr/explore/dataset/voie/) and [Arrondissements](https://opendata.paris.fr/explore/dataset/arrondissements/).
 - City blocks use generated voxel architecture and selected modeled landmarks. The street layouts come from the published data. Landmark sources are linked in `dist/assets/voice/landmarks.json`.
+
+## Landmark guide
+
+The guide triggers when your traveler approaches an authored landmark. Optional story memory stores the landmark ID and approved fact index for that anonymous walk. It stores no movement coordinates. The Deep Agent may select only a fact from the curated catalog. A fixed fact is used when the agent is unavailable. Voice clips are baked with OpenBMB VoxCPM1.5 using its 4-bit MLX conversion. The browser can speak the caption if its matching clip cannot play.

@@ -96,3 +96,8 @@ dialog h2{font:normal 25px Georgia,serif;margin:0 0 8px}
 #transit-options button{text-align:left}
 @media(max-width:650px){.landing{background:#101820a8}.landing h1{margin-bottom:28px}.landing-content{padding-top:28px;padding-bottom:24px}.play-menu{max-width:63%}.play-menu button{padding:0 6px;letter-spacing:0}.place i,.place #place-area{display:none}.guide-card{bottom:132px;width:min(360px,90vw)}.city-actions{bottom:86px}}
 @media(prefers-reduced-motion:reduce){.landing,.traveler-picker label{transition:none}}
+
+.city-actions p{max-width:min(320px,65vw);margin-left:auto}
+.guide-card{animation:guide-in 210ms var(--ease-out) both}
+@keyframes guide-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.guide-card{animation:none}}

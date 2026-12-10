@@ -372,7 +372,7 @@ export function chooseTraveler(id) {
 
 export async function prepareCity(id) {
   const [data]=await Promise.all([loadCity(id),ready])
-  if(!cityViews.has(id)) cityViews.set(id,createCityView(scene,data,towerFactory))
+  if(!cityViews.has(id)) cityViews.set(id,createCityView(scene,data,towerFactory,poolMaterial))
   for(const view of cityViews.values()) view.root.visible=false
   activeCity=cityViews.get(id)
   activeCity.root.visible=true
@@ -386,12 +386,24 @@ export function showStreet() {
 }
 
 function drawCity(data,ratio) {
-  const {city,x,z,ride,heading,frame}=data
+  const {city,x,z,ride,heading,frame,clock}=data
   const width=Math.max(104,ratio*62)
   activeCity.root.visible=true
   outer.group.visible=false
   inner.group.visible=false
-  rain.visible=false
+  rain.visible=!night.matches
+  if(rain.visible) {
+    for(const [i,[a,b,c]] of drops.entries()){
+      const k=i*6
+      rainPoints[k]=x+(a-.5)*113
+      rainPoints[k+1]=((b-clock*.51)%1+1)%1*37
+      rainPoints[k+2]=z+(c-.48)*91
+      rainPoints[k+3]=rainPoints[k]-.17
+      rainPoints[k+4]=rainPoints[k+1]-.72
+      rainPoints[k+5]=rainPoints[k+2]+.2
+    }
+    rainGeometry.attributes.position.needsUpdate=true
+  }
   scene.background.set(city.water)
   scene.fog.color.set(city.water)
   scene.fog.near=65

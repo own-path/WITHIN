@@ -4,14 +4,15 @@ export function openGuide() {
   const catalog=fetch('./assets/voice/landmarks.json').then(r=>r.json()).catch(()=>({}))
   const switcher=el('guide-switch'), card=el('guide-card'), replay=el('guide-replay')
   const visits=new Map()
-  let selected, serial=0, audio
+  let selected, serial=0
+  const audio=new Audio()
   let voice=false
   function speak() {
     if(!selected) return
-    audio?.pause()
+    audio.pause()
     if('speechSynthesis' in window) window.speechSynthesis.cancel()
     const {key,index,text}=selected
-    audio=new Audio('./assets/voice/'+key+'-'+index+'.mp3')
+    audio.src='./assets/voice/'+key+'-'+index+'.mp3'
     audio.play().catch(()=>{
       if(selected?.key!==key||!voice||!('speechSynthesis' in window)) return
       const utterance=new SpeechSynthesisUtterance(text)
@@ -21,7 +22,7 @@ export function openGuide() {
     })
   }
   function stop(){
-    audio?.pause()
+    audio.pause()
     if('speechSynthesis' in window) window.speechSynthesis.cancel()
   }
   switcher.onclick=()=>{

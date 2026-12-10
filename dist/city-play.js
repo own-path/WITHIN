@@ -3,11 +3,11 @@ import {districtAt,routesAt,onRoute,walkable} from './street.js'
 const element=id=>document.getElementById(id)
 const atlas=element('atlas'), transit=element('transit')
 const menu=element('city-actions'), interact=element('city-action'), notice=element('city-notice')
-let city, ride, guide, target, activeLandmark, nearby=[]
+let city, ride, guide, leaveGuide, target, activeLandmark, nearby=[]
 let x=0,z=0,heading=0,step=0,refresh=0
 let paintMap
 
-export function cityPlay(onLandmark) { guide=onLandmark }
+export function cityPlay(onLandmark,onLeave) { guide=onLandmark;leaveGuide=onLeave }
 
 export function enterCity(data) {
   city=data
@@ -32,6 +32,22 @@ export function leaveCity() {
   menu.hidden=true
 }
 
+function nearestTransit() {
+  let best
+  for(const route of city.routes) for(const stop of route.stops.slice(0,-1)) {
+    const gap=Math.hypot(stop.x-x,stop.z-z)
+    if(!best||gap<best.gap) best={...stop,gap}
+  }
+  return best
+}
+
+function arrowTo(point) {
+  const dx=point.x-x,dz=point.z-z
+  const horizontal=.934*dx+.357*dz, vertical=-.357*dx+.934*dz
+  const step=Math.round(Math.atan2(vertical,horizontal)/(Math.PI/4))
+  return ['→','↘','↓','↙','←','↖','↑','↗'][(step+8)%8]
+}
+
 function sync() {
   if(!city) return
   element('place-area').textContent=districtAt(city,x,z)||city.name
@@ -47,16 +63,17 @@ function sync() {
     interact.textContent='Board transit'
     if(nearby.length) notice.textContent=nearby[0].stop.name
     else {
-      const stations=city.id==='toronto'&&routesAt(city,x,z,30)
-      notice.textContent=target?target.name+' · '+Math.round(Math.hypot(x-target.x,z-target.z)*8)+' m':
-        stations?.length?'Transit stop nearby':''
+      const point=target||(city.routes.length?nearestTransit():null)
+      notice.textContent=point?arrowTo(point)+' '+point.name+' · '+Math.round(Math.hypot(x-point.x,z-point.z)*8)+' m':''
     }
   }
   interact.hidden=!ride&&!nearby.length
   const nearest=city.landmarks.find(point=>Math.hypot(x-point.x,z-point.z)<13)
-  if(!ride&&nearest?.id!==activeLandmark) {
-    activeLandmark=nearest?.id
-    if(nearest) guide?.(nearest)
+  const next=ride?undefined:nearest?.id
+  if(next!==activeLandmark) {
+    if(activeLandmark) leaveGuide?.()
+    activeLandmark=next
+    if(next)guide?.(nearest)
   }
 }
 
@@ -185,7 +202,7 @@ export function openCityMap() {
     g.strokeStyle='#252c32';g.lineWidth=2;g.stroke()
   }
   element('atlas-title').textContent=city.name
-  element('atlas-legend').textContent=city.id==='toronto'?'Gold subway · Rust streetcar · Sage bus · Cream traveler':'Cream dot: you · Squares: landmarks'
+  element('atlas-legend').textContent=city.id==='toronto'?'Gold subway · Rust streetcar · Sage bus · City of Toronto Open Data':'Cream dot: you · Landmarks: squares · © Ville de Paris, ODbL'
   paintMap()
   atlas.showModal()
 }

@@ -1,7 +1,7 @@
 import { BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, Vector3 } from 'three'
 
-const cube = new BoxGeometry(), transform = new Object3D()
+const cube = new BoxGeometry(), groundPlane = new PlaneGeometry(), transform = new Object3D()
 const solid = new MeshLambertMaterial()
 const tint = new Color()
 const dataCache = new Map()
@@ -174,8 +174,8 @@ function randomFrom(seed) {
   }
 }
 
-function cityTile(city,key) {
-  const group=new Group(), ground=[], vertical=[], lit=[]
+function cityTile(city,key,poolMaterial) {
+  const group=new Group(), ground=[], vertical=[], lit=[], pools=[]
   const roads=city.roads.get(key)||[]
   const [tx,tz]=key.split(',').map(Number)
   const random=randomFrom(Math.imul(tx,8123)^Math.imul(tz,61583))
@@ -219,6 +219,7 @@ function cityTile(city,key) {
       const x=(a+c)/2+(dz/length)*(width*.65),z=(b+d)/2-(dx/length)*(width*.65)
       vertical.push([x,1.4,z,.13,2.8,.12,'#4d5352'])
       lit.push([x,2.74,z,.38,.14,.28,'#e2c096'])
+      if(pools.length<18&&(kind>=3||pools.length<6)) pools.push([x,z])
     }
   }
   for(const route of city.routes) {
@@ -234,6 +235,16 @@ function cityTile(city,key) {
   batch(group,ground)
   batch(group,vertical)
   batch(group,lit,true)
+  const lightPools=new InstancedMesh(groundPlane,poolMaterial,pools.length)
+  pools.forEach(([x,z],i)=>{
+    transform.position.set(x,.145,z)
+    transform.rotation.set(-Math.PI/2,0,0)
+    transform.scale.set(7,6,1)
+    transform.updateMatrix()
+    lightPools.setMatrixAt(i,transform.matrix)
+  })
+  lightPools.computeBoundingSphere()
+  group.add(lightPools)
   return group
 }
 
@@ -291,7 +302,7 @@ function landmarkGroup(city,tower) {
   return group
 }
 
-export function createCityView(scene,city,tower) {
+export function createCityView(scene,city,tower,poolMaterial) {
   const root=new Group(), layers=new Map()
   const [minX,minZ,maxX,maxZ]=city.bounds
   const waters=new Mesh(new PlaneGeometry(maxX-minX+500,maxZ-minZ+500),new MeshBasicMaterial({color:city.water}))
@@ -308,15 +319,33 @@ export function createCityView(scene,city,tower) {
     batch(root,wet,true)
   }
   root.add(landmarkGroup(city,tower))
-  const vehicle=new Group()
-  const parts=[
-    [0,.46,0,5.6,.9,1.25,'#30343a'],[0,1.1,0,5.8,.86,1.25,'#9c614e'],
-    [0,1.68,0,5.72,.61,1.26,'#c8bca4'],[0,2.015,0,5.55,.22,1.18,'#9b9586'],
-  ]
-  for(const side of [-1,1])for(let i=-2;i<=2;i++) parts.push([i*.9,1.72,side*.641,.65,.38,.035,'#34434f'])
-  batch(vehicle,parts)
-  batch(vehicle,[[2.93,1.06,-.41,.05,.17,.18,'#eadbae'],[2.93,1.06,.41,.05,.17,.18,'#eadbae']],true)
-  root.add(vehicle)
+  const vehicles={}
+  for(const mode of ['bus','streetcar','subway']){
+    const vehicle=new Group()
+    const band=mode==='subway'?'#8b979e':'#a2604d'
+    const top=mode==='subway'?'#a3a6a3':'#dfcfad'
+    const length=mode==='subway'?10:mode==='streetcar'?7.8:5.7
+    const parts=[
+      [0,.37,0,length,.72,1.29,'#30343a'],[0,1.02,0,length+.15,.82,1.34,band],
+      [0,1.62,0,length+.12,.62,1.33,top],[0,1.97,0,length,.2,1.26,'#959187'],
+      [length/2+.071,1.65,0,.03,.48,.88,'#34424a']
+    ]
+    for(const side of [-1,1]) for(let i=-length/2+.62;i<length/2-.35;i+=.79) {
+      parts.push([i,1.66,side*.676,.56,.37,.033,'#34434f'])
+    }
+    if(mode==='streetcar'){
+      parts.push([0,2.26,0,.78,.42,.42,'#555c5d'])
+      const a=new Vector3(-.45,2.15,0),b=new Vector3(-1.8,3.05,0)
+      beam(vehicle,a,b,.095,'#77786c')
+    }
+    if(mode==='bus')for(const lx of [-1.6,1.45])for(const zz of [-.7,.7]){
+      parts.push([lx,.36,zz,.69,.69,.24,'#21292c'])
+    }
+    batch(vehicle,parts)
+    batch(vehicle,[[length/2+.083,.92,-.45,.04,.16,.16,'#eedcaf'],[length/2+.083,.92,.45,.04,.16,.16,'#eedcaf']],true)
+    root.add(vehicle)
+    vehicles[mode]=vehicle
+  }
   scene.add(root)
   let current=''
   function present(x,z,ride,heading) {
@@ -326,22 +355,23 @@ export function createCityView(scene,city,tower) {
       const [tx,tz]=key.split(',').map(Number)
       for(let a=tx-1;a<=tx+1;a++) for(let b=tz-1;b<=tz+1;b++) {
         const partKey=a+','+b
-        if(!layers.has(partKey)){const mesh=cityTile(city,partKey);layers.set(partKey,mesh);root.add(mesh)}
+        if(!layers.has(partKey)){const mesh=cityTile(city,partKey,poolMaterial);layers.set(partKey,mesh);root.add(mesh)}
       }
       for(const [id,mesh] of layers) {
         const [a,b]=id.split(',').map(Number)
         if(Math.abs(a-tx)>1||Math.abs(b-tz)>1){
           root.remove(mesh)
-          mesh.traverse(obj=>{if(obj.isInstancedMesh){obj.dispose();if(obj.material!==solid)obj.material.dispose()}})
+          mesh.traverse(obj=>{if(obj.isInstancedMesh){obj.dispose();if(obj.material!==solid&&obj.material!==poolMaterial)obj.material.dispose()}})
           layers.delete(id)
         }
       }
     }
-    vehicle.visible=Boolean(ride)
-    if(ride){
-      vehicle.position.set(x,0,z)
-      vehicle.rotation.y=heading
-      vehicle.scale.x=ride.route.mode==='subway'?1.85:ride.route.mode==='streetcar'?1.42:1
+    for(const [mode,vehicle] of Object.entries(vehicles)){
+      vehicle.visible=mode===ride?.route.mode
+      if(vehicle.visible){
+        vehicle.position.set(x,0,z)
+        vehicle.rotation.y=heading
+      }
     }
   }
   return {root,present}
