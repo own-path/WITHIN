@@ -15,6 +15,23 @@
 </head>
 <body>
 <main class="game">
+  <section class="landing" id="landing" aria-labelledby="landing-title">
+    <div class="landing-content">
+      <h1 id="landing-title">Within</h1>
+      <fieldset class="traveler-picker">
+        <legend>Choose your traveler</legend>
+        <label><input type="radio" name="traveler" value="cream" checked><span class="portrait cream"></span><span>Ember</span></label>
+        <label><input type="radio" name="traveler" value="olive"><span class="portrait olive"></span><span>Moss</span></label>
+        <label><input type="radio" name="traveler" value="slate"><span class="portrait slate"></span><span>Indigo</span></label>
+      </fieldset>
+      <div class="destinations">
+        <button type="button" data-world="walk"><span>Toronto · Story walk</span><strong>The Second Track</strong></button>
+        <button type="button" data-world="toronto"><span>Canada</span><strong>Explore Toronto</strong></button>
+        <button type="button" data-world="paris"><span>France</span><strong>Explore Paris</strong></button>
+      </div>
+      <p id="landing-status" role="status"></p>
+    </div>
+  </section>
   <section class="stage" aria-label="The street beneath the CN Tower">
     <canvas id="street" width="768" height="432" aria-label="3D Toronto street with a traveler, the CN Tower, and streetcar rails"></canvas>
     <p id="loading" role="status">Loading the street…</p>
@@ -29,8 +46,8 @@
     </div>
   </section>
   <header class="top">
-    <div class="place"><span></span> Toronto <i></i> CN Tower</div>
-    <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+    <div class="place"><span></span> <b id="place-city">Toronto</b> <i></i> <b id="place-area">CN Tower</b></div>
+    <div class="play-menu"><button id="home" class="quiet" type="button">Destinations</button><button id="city-map" class="quiet" type="button" hidden>Map</button><button id="guide-switch" class="quiet" type="button" hidden>Voice off</button><button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button></div>
   </header>
   <footer class="bottom">
     <div class="direction" aria-label="Touch movement controls">
@@ -42,6 +59,19 @@
     <p class="instructions" id="instructions"><kbd>W A S D</kbd><span> or </span><kbd>↑ ← ↓ →</kbd><span> to walk</span></p>
     <button id="memory" class="quiet" type="button" aria-pressed="false">Story memory off</button>
   </footer>
+  <div id="city-actions" class="city-actions" hidden>
+    <p id="city-notice" role="status"></p>
+    <button id="city-action" type="button" hidden></button>
+  </div>
+  <aside id="guide-card" class="guide-card" hidden>
+    <div><strong id="guide-landmark"></strong><span id="guide-source"></span></div>
+    <p id="guide-line" role="status"></p><button id="guide-replay" class="quiet" type="button">Play voice</button>
+  </aside>
+  <dialog id="atlas"><header><h2 id="atlas-title"></h2><button id="atlas-close" type="button">Close</button></header>
+    <canvas id="atlas-canvas" width="900" height="520" aria-label="City streets, landmarks and transit routes"></canvas>
+    <p id="atlas-legend"></p>
+  </dialog>
+  <dialog id="transit"><header><h2>Board transit</h2><button id="transit-close" type="button">Close</button></header><div id="transit-options"></div></dialog>
   <div class="memory-panel" id="memory-panel" hidden>
     <p id="save-status" role="status"></p>
     <button id="memory-action" type="button">Enable story memory</button>

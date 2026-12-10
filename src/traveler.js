@@ -1,36 +1,38 @@
 // Self-contained voxel traveler for WITHIN.
 // Usage:
 //   import {createTraveler, TRAVELERS} from './traveler.js'
-//   const t = createTraveler('raincoat')   // or 'commuter', 'artist'
+//   const t = createTraveler('cream')   // or 'olive', 'slate'
 //   scene.add(t.group)
 //   each frame: t.update({moving, time, dt})
-//   swap look:  t.setLook('artist')
+//   swap look:  t.setLook('olive')
 // Faces +x, stands on y=0, about 3.5 units tall before scaling.
 import {
   BoxGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, AdditiveBlending,
 } from 'three'
 
+// Keys and names follow the landing-page picker (cream / olive / slate).
 export const TRAVELERS = {
-  raincoat: {
-    name: 'Mira', blurb: 'Yellow raincoat, red scarf',
-    coat: '#e8b23a', coatDark: '#b9852a', trim: '#f4d27a', scarf: '#c8443a',
-    pants: '#2f3a48', boots: '#3a2a22', skin: '#e3b08f', hair: '#2b1d17',
-    hat: 'hood', pack: '#4a5a52', packStrap: '#2c3631', eye: '#1a1414',
+  cream: {
+    name: 'Ember', blurb: 'Cream coat, rust scarf',
+    coat: '#ebd9ad', coatDark: '#b4896a', trim: '#f6ecd0', scarf: '#aa654c',
+    pants: '#363b44', boots: '#42382d', skin: '#b4896a', hair: '#42382d',
+    hat: 'none', pack: '#55606a', packStrap: '#323a40', eye: '#1a1414',
   },
-  commuter: {
-    name: 'Theo', blurb: 'Rust wool coat, grey beanie',
-    coat: '#b35a3f', coatDark: '#7e3b2a', trim: '#d68a63', scarf: '#e9dcc0',
-    pants: '#3a4146', boots: '#22282c', skin: '#a8714f', hair: '#1c1512',
-    hat: 'beanie', hatColor: '#8a9298', pack: '#55606a', packStrap: '#323a40', eye: '#120d0b',
+  olive: {
+    name: 'Moss', blurb: 'Olive coat, field cap',
+    coat: '#7a8053', coatDark: '#5c6140', trim: '#a7aa78', scarf: '#836b51',
+    pants: '#363b44', boots: '#48484a', skin: '#b4896a', hair: '#3a2f25',
+    hat: 'beanie', hatColor: '#617251', pack: '#635849', packStrap: '#433b31', eye: '#120d0b',
   },
-  artist: {
-    name: 'Ines', blurb: 'Teal jacket, black beret',
-    coat: '#2f8f8a', coatDark: '#1f625e', trim: '#7cc7bf', scarf: '#f0c24b',
-    pants: '#2a2630', boots: '#5a3a2a', skin: '#f0c9a8', hair: '#7a3d22',
-    hat: 'beret', hatColor: '#1d1c22', pack: '#8a5a3a', packStrap: '#5a3a26', eye: '#1a1414',
+  slate: {
+    name: 'Indigo', blurb: 'Slate raincoat, brass buttons',
+    coat: '#606d91', coatDark: '#4a536a', trim: '#bea369', scarf: '#bea369',
+    pants: '#363b44', boots: '#48484a', skin: '#b4896a', hair: '#2b1d17',
+    hat: 'hood', pack: '#9b6b4b', packStrap: '#6b4a34', eye: '#1a1414',
   },
 }
+const ALIASES = {raincoat: 'slate', commuter: 'cream', artist: 'olive'}
 
 const cube = new BoxGeometry()
 const quad = new PlaneGeometry()
@@ -50,7 +52,7 @@ function haloTexture() {
   return t
 }
 
-export function createTraveler(look = 'raincoat') {
+export function createTraveler(look = 'cream') {
   const mats = new Map()
   // Slight self-glow keeps the figure readable against the night street.
   const mat = (color, glow = .14) => {
@@ -159,8 +161,9 @@ export function createTraveler(look = 'raincoat') {
   let phase = 0
   let swing = 0
   function setLook(name) {
-    const p = TRAVELERS[name] || TRAVELERS.raincoat
-    current = name in TRAVELERS ? name : 'raincoat'
+    name = ALIASES[name] || name
+    current = name in TRAVELERS ? name : 'cream'
+    const p = TRAVELERS[current]
     const hat = new Color(p.hatColor || p.coat)
     const colors = {
       ...p,

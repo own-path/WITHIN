@@ -54,3 +54,50 @@ body.ready #loading,[hidden]{display:none!important}
  .street-label{bottom:23%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{--ease-out:cubic-bezier(.23,1,.32,1)}
+.play-menu{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.place b{font-weight:500}
+.landing{position:absolute;z-index:5;inset:0;display:flex;align-items:center;overflow:auto;background:linear-gradient(90deg,#101820 0%,#101820f0 24%,#10182087 55%,#10182028 100%);transition:opacity 240ms var(--ease-out),transform 240ms var(--ease-out)}
+.landing.leaving{opacity:0;transform:translateY(-8px);pointer-events:none}
+.landing-content{padding:32px clamp(22px,7vw,108px);width:min(100%,690px);margin:auto 0}
+.landing h1{font:normal clamp(75px,13vw,184px)/.77 Georgia,serif;letter-spacing:-.09em;margin:0 0 40px;color:#f1dfc2}
+.traveler-picker{border:none;padding:0;margin:0 0 25px;display:flex;gap:8px}
+.traveler-picker legend{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#d5c4b1;margin:0 0 9px}
+.traveler-picker label{cursor:pointer;position:relative;display:flex;gap:8px;min-height:44px;align-items:center;padding:7px 10px;border:1px solid #73695175;border-radius:3px;color:#d1c7b5;background:#1c272fe0;font-size:13px;transition:background 160ms var(--ease-out)}
+.traveler-picker label:has(:checked){background:#504636;border-color:#ccad76;color:#fff0d8}
+.traveler-picker input{position:absolute;opacity:0;width:1px;height:1px}
+.traveler-picker label:focus-within{outline:2px solid #dfc19a}
+.portrait{width:21px;height:26px;image-rendering:pixelated;background-size:contain;background-position:center;background-repeat:no-repeat}
+.portrait.cream{background-image:url('./assets/avatar-cream.png')}
+.portrait.olive{background-image:url('./assets/avatar-olive.png')}
+.portrait.slate{background-image:url('./assets/avatar-slate.png')}
+.destinations{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.destinations button{min-height:66px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:4px;background:#17242be6}
+.destinations button:first-child{grid-column:span 2;border-color:#877055}
+.destinations button:hover,.destinations button:focus-visible{background:#364541}
+.destinations span{font-size:11px;color:#ccbc9f;letter-spacing:.11em;text-transform:uppercase}
+.destinations strong{font:normal clamp(17px,2.25vw,25px)/1.1 Georgia,serif}
+#landing-status{min-height:1.4em;margin:10px 0 0;color:#e4d2b1}
+body.at-landing .top,body.at-landing .bottom,body.at-landing .title,body.at-landing .street-label,body.at-landing #city-actions,body.at-landing .memory-panel,body.at-landing .guide-card{visibility:hidden}
+body.in-city .title,body.in-city .street-label{display:none}
+.city-actions{position:absolute;z-index:2;bottom:75px;right:clamp(18px,4vw,65px);text-align:right}
+.city-actions p{color:#f0dec1;text-shadow:0 1px 3px #101921;margin:0 0 6px}
+.guide-card{position:absolute;z-index:2;bottom:80px;left:clamp(18px,4vw,65px);width:min(390px,55vw);padding:14px 18px;background:#17242be8;border:1px solid #a086625f;border-radius:3px}
+.guide-card strong{font:normal 22px Georgia,serif}.guide-card span{margin-left:10px;color:#c4ae8b;font-size:11px}
+.guide-card p{margin:7px 0 4px;line-height:1.45}.guide-card button{min-height:35px}
+dialog{color:#e8dbc2;background:#14202a;border:1px solid #897b63;border-radius:4px;width:min(92vw,850px);padding:18px}
+dialog::backdrop{background:#091016bf}
+dialog header{display:flex;justify-content:space-between;gap:12px;align-items:center}
+dialog h2{font:normal 25px Georgia,serif;margin:0 0 8px}
+#atlas-canvas{position:static;width:100%;height:auto;margin-top:8px;border:1px solid #556367}
+#atlas-legend{margin:10px 0 0;color:#beb49d;font-size:12px}
+#transit{max-width:400px}
+#transit-options{display:grid;gap:6px;margin-top:8px}
+#transit-options button{text-align:left}
+@media(max-width:650px){.landing{background:#101820a8}.landing h1{margin-bottom:28px}.landing-content{padding-top:28px;padding-bottom:24px}.play-menu{max-width:63%}.play-menu button{padding:0 6px;letter-spacing:0}.place i,.place #place-area{display:none}.guide-card{bottom:132px;width:min(360px,90vw)}.city-actions{bottom:86px}}
+@media(prefers-reduced-motion:reduce){.landing,.traveler-picker label{transition:none}}
+
+.city-actions p{max-width:min(320px,65vw);margin-left:auto}
+.guide-card{animation:guide-in 210ms var(--ease-out) both}
+@keyframes guide-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.guide-card{animation:none}}

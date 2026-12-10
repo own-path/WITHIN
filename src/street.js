@@ -1,3 +1,5 @@
+import {createCityView, loadCity} from './city-world.js'
+export {districtAt, routesAt, onRoute, walkable} from './city-world.js'
 import {
   AmbientLight, BoxGeometry, CanvasTexture, Color, DirectionalLight, Fog,
   Group, InstancedMesh, LineBasicMaterial, LineSegments, BufferAttribute,
@@ -41,6 +43,13 @@ let lastWorld = {}
 let elapsed = 0
 let assetsReady=false
 let lastHero=0
+let towerFactory
+let activeCity
+const cityViews=new Map()
+const cityCamera = new Vector3()
+let cityCameraReady=false
+const cityOffset=new Vector3(-28,35,73)
+const cityLook=new Vector3()
 
 function material(color, flat = false) {
   const key = color+(flat?'!':'')
@@ -305,7 +314,7 @@ const switchGroup=new Group()
 tracks(switchGroup,56,87,4,11,.055)
 outer.group.add(switchGroup)
 const params=new URLSearchParams(location.search)
-const hero=createTraveler(params.get('traveler')||'raincoat')
+const hero=createTraveler(params.get('traveler')||localStorage.getItem('within-traveler')||'cream')
 const traveler=hero.group
 export const setTraveler=name=>hero.setLook(name)
 scene.add(traveler)
@@ -315,6 +324,7 @@ export const ready=Promise.all([
   loadPixels('./assets/cn-tower.png',60,25,25,.71,1.06,.71),
 ]).then(([tower])=>{
 
+  towerFactory=tower
   for(const block of [outer,inner]) {
     const mesh=tower()
     mesh.position.set(32,1.96,-29)
@@ -333,6 +343,78 @@ const rainRandom=seeded(1158)
 const drops=Array.from({length:165},()=>[rainRandom(),rainRandom(),rainRandom()])
 let viewportWidth=0,viewportHeight=0
 
+export function chooseTraveler(id) {
+  hero.setLook(id)
+}
+
+export async function prepareCity(id) {
+  const [data]=await Promise.all([loadCity(id),ready])
+  if(!cityViews.has(id)) cityViews.set(id,createCityView(scene,data,towerFactory,poolMaterial))
+  for(const view of cityViews.values()) view.root.visible=false
+  activeCity=cityViews.get(id)
+  activeCity.root.visible=true
+  cityCameraReady=false
+  return data
+}
+
+export function showStreet() {
+  if(activeCity) activeCity.root.visible=false
+  activeCity=undefined
+}
+
+function drawCity(data,ratio) {
+  const {city,x,z,ride,heading,frame,clock}=data
+  const width=Math.max(104,ratio*62)
+  activeCity.root.visible=true
+  outer.group.visible=false
+  inner.group.visible=false
+  rain.visible=!night.matches
+  if(rain.visible) {
+    for(const [i,[a,b,c]] of drops.entries()){
+      const k=i*6
+      rainPoints[k]=x+(a-.5)*113
+      rainPoints[k+1]=((b-clock*.51)%1+1)%1*37
+      rainPoints[k+2]=z+(c-.48)*91
+      rainPoints[k+3]=rainPoints[k]-.17
+      rainPoints[k+4]=rainPoints[k+1]-.72
+      rainPoints[k+5]=rainPoints[k+2]+.2
+    }
+    rainGeometry.attributes.position.needsUpdate=true
+  }
+  scene.background.set(city.water)
+  scene.fog.color.set(city.water)
+  scene.fog.near=65
+  scene.fog.far=170
+  cityLook.set(x,3,z)
+  if(!cityCameraReady||night.matches) cityCamera.copy(cityLook)
+  else cityCamera.lerp(cityLook,ride?.23:.19)
+  cityCameraReady=true
+  camera.position.copy(cityOffset).add(cityCamera)
+  camera.lookAt(cityCamera)
+  camera.left=-width/2
+  camera.right=width/2
+  camera.top=width/(2*ratio)
+  camera.bottom=-camera.top
+  camera.near=.055
+  camera.far=290
+  camera.updateProjectionMatrix()
+  traveler.visible=!ride
+  traveler.position.set(x,.02,z)
+  traveler.rotation.y=heading
+  traveler.scale.setScalar(.94)
+  animateTraveler(data.clock||0)
+  playerShadow.visible=!ride
+  playerShadow.position.set(x,.076,z)
+  playerShadow.scale.set(2.3,1.15,1)
+  activeCity.present(x,z,ride,heading)
+  renderer.render(scene,camera)
+}
+
+function animateTraveler(clock) {
+  hero.update({moving:lastWorld.frame>0,time:clock,dt:clock-lastHero})
+  lastHero=clock
+}
+
 export function draw(world) {
   lastWorld=world
   if(!assetsReady) return
@@ -345,6 +427,14 @@ export function draw(world) {
     const size=Math.min(920,Math.max(480,Math.floor(stageWidth*.74)))
     renderer.setSize(size,Math.round(size*stageHeight/stageWidth),false)
   }
+  if(world.city&&activeCity) {
+    drawCity(world,stageWidth/stageHeight)
+    return
+  }
+  scene.background.set('#101921')
+  scene.fog.color.set('#15212b')
+  traveler.visible=true
+  playerShadow.visible=true
   const t=fold<0?depth:fold*fold*(3-2*fold)
   if(clock!==lastRender) elapsed+=Math.min(.045,Math.max(0,clock-lastRender))
   lastRender=clock
@@ -386,10 +476,9 @@ export function draw(world) {
   if(fold>=0) traveler.position.copy(playerStart).lerp(playerEnd,t)
   else if(onInner) traveler.position.set(localX*miniatureScale+miniatureOrigin.x,miniatureOrigin.y,z*miniatureScale+miniatureOrigin.z)
   else traveler.position.set(localX,0,z)
-  traveler.scale.setScalar(1.5*(onInner?miniatureScale:zoom))
+  traveler.scale.setScalar(1.32*(onInner?miniatureScale:zoom))
   traveler.rotation.y=heading
-  hero.update({moving:frame>0,time:clock,dt:clock-lastHero})
-  lastHero=clock
+  animateTraveler(clock)
   playerShadow.position.copy(traveler.position)
   playerShadow.position.y+=.064*zoom
   playerShadow.scale.set(3.3*zoom,1.8*zoom,1)
