@@ -7,6 +7,8 @@ import {
   NearestFilter, Object3D, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace,
   Vector3, WebGLRenderer,
 } from 'three'
+import {createTraveler} from './traveler.js'
+export {TRAVELERS} from './traveler.js'
 
 export const joint = [367, 0]
 const canvas = document.querySelector('#street')
@@ -40,6 +42,7 @@ let lastRender = 0
 let lastWorld = {}
 let elapsed = 0
 let assetsReady=false
+let lastHero=0
 let towerFactory
 let activeCity
 const cityViews=new Map()
@@ -310,48 +313,22 @@ scene.add(outer.group,inner.group)
 const switchGroup=new Group()
 tracks(switchGroup,56,87,4,11,.055)
 outer.group.add(switchGroup)
-const traveler=new Group(), torso=new Group(), outfits=new Map()
-traveler.add(torso)
-const legs=[block(traveler,0,.68,-.26,.33,1.31,.33,'#3e4448'),block(traveler,0,.68,.27,.33,1.31,.33,'#333a3e')]
-const boots=[block(traveler,.12,.11,-.26,.56,.22,.41,'#2a3135'),block(traveler,.12,.11,.27,.56,.22,.41,'#252d33')]
-block(torso,-.39,2.13,.55,.58,.69,.3,'#aa5d46')
-block(torso,-.35,2.5,.57,.65,.16,.33,'#b87958')
+const params=new URLSearchParams(location.search)
+const hero=createTraveler(params.get('traveler')||localStorage.getItem('within-traveler')||'cream')
+const traveler=hero.group
+export const setTraveler=name=>hero.setLook(name)
 scene.add(traveler)
 const playerShadow=surface(scene,0,.058,0,3.3,1.8,shadowMaterial)
 
 export const ready=Promise.all([
   loadPixels('./assets/cn-tower.png',60,25,25,.71,1.06,.71),
-  loadPixels('./assets/traveler.png',18,10,8,.115,.135,.115),
-]).then(([tower,body])=>{
+]).then(([tower])=>{
 
   towerFactory=tower
   for(const block of [outer,inner]) {
     const mesh=tower()
     mesh.position.set(32,1.96,-29)
     block.group.add(mesh)
-  }
-  for(const id of ['cream','olive','slate']) {
-    const model=new Group()
-    const mesh=body()
-    if(id!=='cream'){
-      mesh.instanceColor=mesh.instanceColor.clone()
-      for(let i=0;i<mesh.count;i++){
-        const color=new Color()
-        mesh.getColorAt(i,color)
-        if(color.r>.39&&color.g>.25&&color.r/color.g<1.7) {
-          color.multiply(new Color(id==='olive'?'#a7c499':'#a0aacc'))
-          mesh.setColorAt(i,color)
-        }
-      }
-      block(model,.08,3.52,0,id==='olive'?1.3:1.02,.24,1.02,id==='olive'?'#617251':'#4a536a')
-      block(model,-.45,2.35,0,.55,.95,.86,id==='olive'?'#635849':'#9b6b4b')
-    }
-    mesh.rotation.y=Math.PI/2
-    mesh.position.y=1.23
-    model.add(mesh)
-    model.visible=id==='cream'
-    outfits.set(id,model)
-    torso.add(model)
   }
   assetsReady=true
 })
@@ -367,7 +344,7 @@ const drops=Array.from({length:165},()=>[rainRandom(),rainRandom(),rainRandom()]
 let viewportWidth=0,viewportHeight=0
 
 export function chooseTraveler(id) {
-  for(const [name,model] of outfits) model.visible=name===id
+  hero.setLook(id)
 }
 
 export async function prepareCity(id) {
@@ -432,8 +409,7 @@ function drawCity(data,ratio) {
   traveler.position.set(x,.02,z)
   traveler.rotation.y=heading
   traveler.scale.setScalar(.94)
-  const stride=[0,.24,.42,-.24,-.42][frame]||0
-  animateTraveler(stride,frame)
+  animateTraveler(data.clock||0)
   playerShadow.visible=!ride
   playerShadow.position.set(x,.076,z)
   playerShadow.scale.set(2.3,1.15,1)
@@ -441,17 +417,9 @@ function drawCity(data,ratio) {
   renderer.render(scene,camera)
 }
 
-function animateTraveler(gait,frame) {
-  torso.position.y=frame===2||frame===4?.12:0
-  for(let i=0;i<2;i++){
-    const step=gait*(i===0?1:-1)
-    const lift=Math.max(0,step)*.62
-    legs[i].position.x=step*.65
-    legs[i].position.y=.68+lift
-    legs[i].rotation.z=-step*.45
-    boots[i].position.x=step+.12
-    boots[i].position.y=.11+lift
-  }
+function animateTraveler(clock) {
+  hero.update({moving:lastWorld.frame>0,time:clock,dt:clock-lastHero})
+  lastHero=clock
 }
 
 export function draw(world) {
@@ -517,7 +485,7 @@ export function draw(world) {
   else traveler.position.set(localX,0,z)
   traveler.scale.setScalar(1.32*(onInner?miniatureScale:zoom))
   traveler.rotation.y=heading
-  animateTraveler([0,.2,.49,-.2,-.49][frame],frame)
+  animateTraveler(clock)
   playerShadow.position.copy(traveler.position)
   playerShadow.position.y+=.064*zoom
   playerShadow.scale.set(3.3*zoom,1.8*zoom,1)
