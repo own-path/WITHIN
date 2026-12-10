@@ -1,3 +1,5 @@
+import {createCityView, loadCity} from './city-world.js'
+export {districtAt, routesAt, onRoute, walkable} from './city-world.js'
 import {
   AmbientLight, BoxGeometry, CanvasTexture, Color, DirectionalLight, Fog,
   Group, InstancedMesh, LineBasicMaterial, LineSegments, BufferAttribute,
@@ -38,6 +40,13 @@ let lastRender = 0
 let lastWorld = {}
 let elapsed = 0
 let assetsReady=false
+let towerFactory
+let activeCity
+const cityViews=new Map()
+const cityCamera = new Vector3()
+let cityCameraReady=false
+const cityOffset=new Vector3(-28,35,73)
+const cityLook=new Vector3()
 
 function material(color, flat = false) {
   const key = color+(flat?'!':'')
@@ -301,7 +310,7 @@ scene.add(outer.group,inner.group)
 const switchGroup=new Group()
 tracks(switchGroup,56,87,4,11,.055)
 outer.group.add(switchGroup)
-const traveler=new Group(), torso=new Group()
+const traveler=new Group(), torso=new Group(), outfits=new Map()
 traveler.add(torso)
 const legs=[block(traveler,0,.68,-.26,.33,1.31,.33,'#3e4448'),block(traveler,0,.68,.27,.33,1.31,.33,'#333a3e')]
 const boots=[block(traveler,.12,.11,-.26,.56,.22,.41,'#2a3135'),block(traveler,.12,.11,.27,.56,.22,.41,'#252d33')]
@@ -315,15 +324,35 @@ export const ready=Promise.all([
   loadPixels('./assets/traveler.png',18,10,8,.115,.135,.115),
 ]).then(([tower,body])=>{
 
+  towerFactory=tower
   for(const block of [outer,inner]) {
     const mesh=tower()
     mesh.position.set(32,1.96,-29)
     block.group.add(mesh)
   }
-  const mesh=body()
-  mesh.rotation.y=Math.PI/2
-  mesh.position.y=1.23
-  torso.add(mesh)
+  for(const id of ['cream','olive','slate']) {
+    const model=new Group()
+    const mesh=body()
+    if(id!=='cream'){
+      mesh.instanceColor=mesh.instanceColor.clone()
+      for(let i=0;i<mesh.count;i++){
+        const color=new Color()
+        mesh.getColorAt(i,color)
+        if(color.r>.39&&color.g>.25&&color.r/color.g<1.7) {
+          color.multiply(new Color(id==='olive'?'#a7c499':'#a0aacc'))
+          mesh.setColorAt(i,color)
+        }
+      }
+      block(model,.08,3.52,0,id==='olive'?1.3:1.02,.24,1.02,id==='olive'?'#617251':'#4a536a')
+      block(model,-.45,2.35,0,.55,.95,.86,id==='olive'?'#635849':'#9b6b4b')
+    }
+    mesh.rotation.y=Math.PI/2
+    mesh.position.y=1.23
+    model.add(mesh)
+    model.visible=id==='cream'
+    outfits.set(id,model)
+    torso.add(model)
+  }
   assetsReady=true
 })
 
@@ -337,6 +366,75 @@ const rainRandom=seeded(1158)
 const drops=Array.from({length:165},()=>[rainRandom(),rainRandom(),rainRandom()])
 let viewportWidth=0,viewportHeight=0
 
+export function chooseTraveler(id) {
+  for(const [name,model] of outfits) model.visible=name===id
+}
+
+export async function prepareCity(id) {
+  const [data]=await Promise.all([loadCity(id),ready])
+  if(!cityViews.has(id)) cityViews.set(id,createCityView(scene,data,towerFactory))
+  for(const view of cityViews.values()) view.root.visible=false
+  activeCity=cityViews.get(id)
+  activeCity.root.visible=true
+  cityCameraReady=false
+  return data
+}
+
+export function showStreet() {
+  if(activeCity) activeCity.root.visible=false
+  activeCity=undefined
+}
+
+function drawCity(data,ratio) {
+  const {city,x,z,ride,heading,frame}=data
+  const width=Math.max(104,ratio*62)
+  activeCity.root.visible=true
+  outer.group.visible=false
+  inner.group.visible=false
+  rain.visible=false
+  scene.background.set(city.water)
+  scene.fog.color.set(city.water)
+  scene.fog.near=65
+  scene.fog.far=170
+  cityLook.set(x,3,z)
+  if(!cityCameraReady||night.matches) cityCamera.copy(cityLook)
+  else cityCamera.lerp(cityLook,ride?.23:.19)
+  cityCameraReady=true
+  camera.position.copy(cityOffset).add(cityCamera)
+  camera.lookAt(cityCamera)
+  camera.left=-width/2
+  camera.right=width/2
+  camera.top=width/(2*ratio)
+  camera.bottom=-camera.top
+  camera.near=.055
+  camera.far=290
+  camera.updateProjectionMatrix()
+  traveler.visible=!ride
+  traveler.position.set(x,.02,z)
+  traveler.rotation.y=heading
+  traveler.scale.setScalar(.94)
+  const stride=[0,.24,.42,-.24,-.42][frame]||0
+  animateTraveler(stride,frame)
+  playerShadow.visible=!ride
+  playerShadow.position.set(x,.076,z)
+  playerShadow.scale.set(2.3,1.15,1)
+  activeCity.present(x,z,ride,heading)
+  renderer.render(scene,camera)
+}
+
+function animateTraveler(gait,frame) {
+  torso.position.y=frame===2||frame===4?.12:0
+  for(let i=0;i<2;i++){
+    const step=gait*(i===0?1:-1)
+    const lift=Math.max(0,step)*.62
+    legs[i].position.x=step*.65
+    legs[i].position.y=.68+lift
+    legs[i].rotation.z=-step*.45
+    boots[i].position.x=step+.12
+    boots[i].position.y=.11+lift
+  }
+}
+
 export function draw(world) {
   lastWorld=world
   if(!assetsReady) return
@@ -349,6 +447,14 @@ export function draw(world) {
     const size=Math.min(920,Math.max(480,Math.floor(stageWidth*.74)))
     renderer.setSize(size,Math.round(size*stageHeight/stageWidth),false)
   }
+  if(world.city&&activeCity) {
+    drawCity(world,stageWidth/stageHeight)
+    return
+  }
+  scene.background.set('#101921')
+  scene.fog.color.set('#15212b')
+  traveler.visible=true
+  playerShadow.visible=true
   const t=fold<0?depth:fold*fold*(3-2*fold)
   if(clock!==lastRender) elapsed+=Math.min(.045,Math.max(0,clock-lastRender))
   lastRender=clock
@@ -392,17 +498,7 @@ export function draw(world) {
   else traveler.position.set(localX,0,z)
   traveler.scale.setScalar(1.32*(onInner?miniatureScale:zoom))
   traveler.rotation.y=heading
-  const gait=[0,.2,.49,-.2,-.49][frame]
-  torso.position.y=frame===2||frame===4?.12:0
-  for(let i=0;i<2;i++){
-    const step=gait*(i===0?1:-1)
-    const lift=Math.max(0,step)*.62
-    legs[i].position.x=step*.65
-    legs[i].position.y=.68+lift
-    legs[i].rotation.z=-step*.45
-    boots[i].position.x=step+.12
-    boots[i].position.y=.11+lift
-  }
+  animateTraveler([0,.2,.49,-.2,-.49][frame],frame)
   playerShadow.position.copy(traveler.position)
   playerShadow.position.y+=.064*zoom
   playerShadow.scale.set(3.3*zoom,1.8*zoom,1)

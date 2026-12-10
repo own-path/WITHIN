@@ -1,5 +1,7 @@
-import {draw, joint, ready} from './street.js'
+import {draw, joint, ready, chooseTraveler, prepareCity, showStreet} from './street.js'
 import {openMemory} from './memory.js'
+import {cityPlay,enterCity,leaveCity,cityFrame,cityInteract,openCityMap} from './city-play.js'
+import {openGuide} from './guide.js'
 
 const byId = id => document.getElementById(id)
 const stage = document.querySelector('.stage')
@@ -36,6 +38,70 @@ let sound = false
 let motion = false
 let memory
 let generation = 0
+let mode = null
+let city
+const landing=byId('landing')
+document.body.classList.add('at-landing')
+const guide=openGuide()
+cityPlay(point=>guide.approach(point,memory))
+let selected=localStorage.getItem('within-traveler')||'cream'
+const choices=[...document.querySelectorAll('input[name="traveler"]')]
+if(!choices.some(choice=>choice.value===selected)) selected='cream'
+for(const choice of choices){
+  choice.checked=choice.value===selected
+  choice.onchange=()=>{
+    selected=choice.value
+    localStorage.setItem('within-traveler',selected)
+    chooseTraveler(selected)
+  }
+}
+let transition=0
+async function selectMode(next) {
+  const version=++transition
+  byId('landing-status').textContent=next==='walk'?'':'Loading streets…'
+  try {
+    const data=next==='walk'?null:await prepareCity(next)
+    if(version!==transition)return
+    if(data){city=data;enterCity(data)}
+    else{
+      city=undefined
+      leaveCity()
+      showStreet()
+      byId('place-city').textContent='Toronto'
+      byId('place-area').textContent='CN Tower'
+    }
+    mode=next
+    sessionStorage.setItem('within-mode',mode)
+    moves.clear()
+    document.body.classList.toggle('in-city',Boolean(city))
+    byId('city-map').hidden=!city
+    byId('guide-switch').hidden=!city
+    byId('sound').hidden=Boolean(city)
+    landing.inert=true
+    landing.classList.add('leaving')
+    document.body.classList.remove('at-landing')
+    setTimeout(()=>{if(version===transition) landing.hidden=true},reducedMotion.matches?0:240)
+    byId('landing-status').textContent=''
+    byId('home').focus({preventScroll:true})
+  } catch {
+    if(version===transition) byId('landing-status').textContent='Could not load those streets. Try again.'
+  }
+}
+function home(){
+  transition++
+  mode=null;city=undefined
+  sessionStorage.removeItem('within-mode')
+  moves.clear();leaveCity();showStreet();guide.hide()
+  byId('memory-panel').hidden=true
+  document.body.classList.remove('in-city')
+  document.body.classList.add('at-landing')
+  landing.hidden=false
+  landing.inert=false
+  requestAnimationFrame(()=>landing.classList.remove('leaving'))
+  choices.find(choice=>choice.checked)?.focus()
+}
+for(const button of document.querySelectorAll('[data-world]')) button.onclick=()=>selectMode(button.dataset.world)
+byId('home').onclick=home
 
 function announce(text) {
   moment.textContent = text
@@ -133,10 +199,17 @@ byId('explore').addEventListener('click',()=>{
 })
 
 function permitInput(event) {
-  return !event.altKey && !event.metaKey && !event.ctrlKey && !event.target.closest('#memory-panel')
+  return mode && !event.altKey && !event.metaKey && !event.ctrlKey && !event.target.closest?.('#memory-panel,dialog')
 }
 window.addEventListener('keydown',event=>{
-  if(!keys.has(event.code)||!permitInput(event)) return
+  if(!permitInput(event)) return
+  if(city&&!event.repeat&&(event.code==='KeyE'||event.code==='KeyM')) {
+    event.preventDefault()
+    if(event.code==='KeyE') cityInteract()
+    else openCityMap()
+    return
+  }
+  if(!keys.has(event.code))return
   event.preventDefault()
   moves.set(event.code,keys.get(event.code))
 })
@@ -255,14 +328,23 @@ let last=performance.now()
 function loop(now) {
   const dt=Math.min(.05,(now-last)/1000)
   last=now
-  update(dt)
+  if(city){
+    const [mx,mz]=[...moves.values()].reduce(([a,b],[dx,dz])=>[a+dx,b+dz],[0,0]).map(Math.sign)
+    draw(cityFrame(dt,mx,mz,now/1000))
+    requestAnimationFrame(loop)
+    return
+  }
+  if(mode==='walk')update(dt)
   const frame=motion?1+Math.floor(distance/2.5)%4:0
   draw({x,z,depth:walk.depth,heading,frame,fold,signal,cue:walk.cue,clock:now/1000})
   requestAnimationFrame(loop)
 }
 ready.then(()=>{
   document.body.classList.add('ready')
+  chooseTraveler(selected)
   requestAnimationFrame(loop)
+  const from=sessionStorage.getItem('within-mode')
+  if(['walk','toronto','paris'].includes(from))selectMode(from)
 }).catch(()=>{
   document.querySelector('#loading').textContent='The street could not load. Reload to try again.'
 })
