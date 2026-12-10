@@ -372,12 +372,19 @@ export function chooseTraveler(id) {
 
 export async function prepareCity(id) {
   const [data]=await Promise.all([loadCity(id),ready])
-  if(!cityViews.has(id)) cityViews.set(id,createCityView(scene,data,towerFactory,poolMaterial))
-  for(const view of cityViews.values()) view.root.visible=false
+  if(!cityViews.has(id)) {
+    const view=createCityView(scene,data,towerFactory,poolMaterial)
+    view.root.visible=false
+    cityViews.set(id,view)
+  }
+  return data
+}
+
+export function activateCity(id) {
+  if(activeCity) activeCity.root.visible=false
   activeCity=cityViews.get(id)
   activeCity.root.visible=true
   cityCameraReady=false
-  return data
 }
 
 export function showStreet() {
