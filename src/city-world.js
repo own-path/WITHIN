@@ -1,8 +1,11 @@
-import { BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial,
+import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, Vector3 } from 'three'
 
 const cube = new BoxGeometry(), groundPlane = new PlaneGeometry(), transform = new Object3D()
 const solid = new MeshLambertMaterial()
+const coneGeometry = new CylinderGeometry(.18,2.6,2.7,10,1,true)
+coneGeometry.translate(0,-1.35,0)
+const coneMaterial = new MeshBasicMaterial({color:'#f2c98a',transparent:true,opacity:.075,blending:AdditiveBlending,depthWrite:false})
 const tint = new Color()
 const dataCache = new Map()
 const cityConfig = {
@@ -215,6 +218,34 @@ function cityTile(city,key,poolMaterial) {
         }
       }
     }
+    if(kind>=1&&kind<=3&&length>7) {
+      // Street life: parked cars, benches, bollards and pedestrians along the curb.
+      const along=Math.cos(angle),across=-Math.sin(angle)
+      const props=Math.min(5,Math.floor(length/7))
+      for(let i=0;i<props;i++){
+        const t=(i+.3+random()*.4)/props, side=random()>.5?1:-1, roll=random()
+        const curb=width*.5+.75
+        const px=a+dx*t-side*dz/length*curb, pz=b+dz*t+side*dx/length*curb
+        if(city.landmarks.some(point=>distance(px,pz,point)<8)) continue
+        if(roll<.45){
+          const body=['#6c3a33','#3c4f5c','#8a8576','#2f3437','#5b6a4c','#a08a5a'][Math.floor(random()*6)]
+          vertical.push([px,.36,pz,1.9,.5,.92,body,angle])
+          vertical.push([px-along*.1,.74,pz-across*.1,1.05,.36,.84,'#2b3438',angle])
+          lit.push([px+along*.97,.38,pz+across*.97,.05,.12,.7,'#f3dfae',angle])
+          lit.push([px-along*.97,.38,pz-across*.97,.05,.12,.7,'#c2483b',angle])
+        } else if(roll<.62){
+          vertical.push([px,.32,pz,1.5,.12,.46,'#5c4636',angle])
+          vertical.push([px+side*across*.2,.55,pz-side*along*.2,1.5,.42,.08,'#5c4636',angle])
+        } else if(roll<.8){
+          for(const o of [-.9,0,.9]) vertical.push([px+along*o,.3,pz+across*o,.18,.6,.18,'#4a4f4f'])
+        } else {
+          const coat=['#7a4a3a','#3f5160','#6b6650','#4b3f55'][Math.floor(random()*4)]
+          vertical.push([px,.32,pz,.26,.64,.26,'#2c3236'])
+          vertical.push([px,.86,pz,.36,.5,.3,coat])
+          vertical.push([px,1.24,pz,.24,.24,.24,'#c79f82'])
+        }
+      }
+    }
     if(kind>=2&&length>11) {
       const x=(a+c)/2+(dz/length)*(width*.65),z=(b+d)/2-(dx/length)*(width*.65)
       vertical.push([x,1.4,z,.13,2.8,.12,'#4d5352'])
@@ -245,6 +276,17 @@ function cityTile(city,key,poolMaterial) {
   })
   lightPools.computeBoundingSphere()
   group.add(lightPools)
+  // Visible light cones under each lamp, like the spotlight beams in sprite-stacked night scenes.
+  const cones=new InstancedMesh(coneGeometry,coneMaterial,pools.length)
+  pools.forEach(([x,z],i)=>{
+    transform.position.set(x,2.7,z)
+    transform.rotation.set(0,0,0)
+    transform.scale.set(1,1,1)
+    transform.updateMatrix()
+    cones.setMatrixAt(i,transform.matrix)
+  })
+  cones.computeBoundingSphere()
+  group.add(cones)
   return group
 }
 
