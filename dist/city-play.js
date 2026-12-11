@@ -1,4 +1,4 @@
-import {districtAt,routesAt,onRoute,walkable} from './street.js'
+import {districtAt,routesAt,onRoute,walkable,cameraYaw} from './street.js'
 
 const element=id=>document.getElementById(id)
 const atlas=element('atlas'), transit=element('transit')
@@ -141,9 +141,12 @@ export function cityFrame(dt,mx,mz,clock) {
   } else if(!browsing&&(mx||mz)) {
     const length=Math.hypot(mx,mz)
     // Movement follows the screen axes of the fixed oblique camera.
-    const dx=(mx*.934+mz*-.357)*dt*13/length
-    const dz=(mx*.357+mz*.934)*dt*13/length
-    if(walkable(city,x+dx,z+dz)){x+=dx;z+=dz;moved=true}
+    const bx=(mx*.934+mz*-.357)*dt*13/length
+    const bz=(mx*.357+mz*.934)*dt*13/length
+    const yaw=cameraYaw(), cy=Math.cos(yaw), sy=Math.sin(yaw)
+    const dx=bx*cy+bz*sy, dz=-bx*sy+bz*cy
+    const stranded=!walkable(city,x,z)
+    if(stranded||walkable(city,x+dx,z+dz)){x+=dx;z+=dz;moved=true}
     else if(walkable(city,x+dx,z)){x+=dx;moved=true}
     else if(walkable(city,x,z+dz)){z+=dz;moved=true}
     if(moved) {heading=Math.atan2(-dz,dx);step+=Math.hypot(dx,dz)}
