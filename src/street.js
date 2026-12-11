@@ -1,4 +1,5 @@
 import {createCityView, loadCity} from './city-world.js'
+import {createAtmosphere} from './atmosphere.js'
 export {districtAt, routesAt, onRoute, walkable} from './city-world.js'
 import {
   AmbientLight, BoxGeometry, CanvasTexture, Color, DirectionalLight, Fog,
@@ -342,6 +343,8 @@ scene.add(rain)
 const rainRandom=seeded(1158)
 const drops=Array.from({length:165},()=>[rainRandom(),rainRandom(),rainRandom()])
 let viewportWidth=0,viewportHeight=0
+const air=createAtmosphere(scene,canvas)
+air.root.visible=false
 
 export function chooseTraveler(id) {
   hero.setLook(id)
@@ -414,6 +417,8 @@ function drawCity(data,ratio) {
   playerShadow.position.set(x,.076,z)
   playerShadow.scale.set(2.3,1.15,1)
   activeCity.present(x,z,ride,heading)
+  air.root.visible=true
+  air.update(x,z,clock||0,night.matches)
   renderer.render(scene,camera)
 }
 
@@ -438,6 +443,7 @@ export function draw(world) {
     drawCity(world,stageWidth/stageHeight)
     return
   }
+  air.root.visible=false
   scene.background.set('#101921')
   scene.fog.color.set('#15212b')
   traveler.visible=true

@@ -1,6 +1,7 @@
 // Free-roam preview of the Paris map: WASD / arrows to walk, camera follows.
 import {Color, Fog, AmbientLight, DirectionalLight, OrthographicCamera, Scene, Vector3, WebGLRenderer, SRGBColorSpace, Group, Mesh, BoxGeometry, MeshLambertMaterial} from 'three'
 import {buildParis} from '../src/paris.js'
+import {createAtmosphere} from '../src/atmosphere.js'
 const canvas=document.querySelector('#street')
 const renderer=new WebGLRenderer({canvas,antialias:false})
 renderer.outputColorSpace=SRGBColorSpace
@@ -11,6 +12,8 @@ scene.fog=new Fog(paris.fog,140,360)
 scene.add(new AmbientLight('#a8bbd0',1.42))
 const moon=new DirectionalLight('#c6d2dc',1.9); moon.position.set(-45,65,48); scene.add(moon)
 scene.add(paris.group)
+const air=createAtmosphere(scene,canvas)
+air.setBeacons([{x:60,y:68,z:-60}])
 const box=new BoxGeometry()
 const traveler=new Group()
 for(const [y,h,c] of [[.7,1.4,'#3e4448'],[2.1,1.4,'#aa5d46'],[3.2,.8,'#d9b48f']]){const m=new Mesh(box,new MeshLambertMaterial({color:c}));m.position.y=y;m.scale.set(.9,h,.9);traveler.add(m)}
@@ -45,6 +48,7 @@ function frame(ms){
   camera.position.copy(focus).add(offset); camera.lookAt(focus)
   camera.left=-width/2;camera.right=width/2;camera.top=width/(2*ratio);camera.bottom=-camera.top;camera.updateProjectionMatrix()
   paris.update(ms/1000,reduce.matches)
+  air.update(pos.x,pos.z,ms/1000,reduce.matches)
   renderer.render(scene,camera); requestAnimationFrame(frame)
 }
 window.__paris={pos,paris}
