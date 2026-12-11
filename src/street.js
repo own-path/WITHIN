@@ -50,6 +50,36 @@ const cityViews=new Map()
 const cityCamera = new Vector3()
 let cityCameraReady=false
 const cityOffset=new Vector3(-28,35,73)
+const cityView=new Vector3()
+let cityYaw=0, cityYawTarget=0, cityZoom=1, cityZoomTarget=1
+// Camera controls in the open cities: drag to orbit, wheel to zoom, Q/R to turn.
+export function cameraYaw(){return cityYaw}
+{
+  let dragging=null
+  canvas.addEventListener('pointerdown',event=>{
+    if(!activeCity||event.button!==0) return
+    dragging={id:event.pointerId,x:event.clientX}
+    canvas.setPointerCapture(event.pointerId)
+  })
+  canvas.addEventListener('pointermove',event=>{
+    if(!dragging||dragging.id!==event.pointerId) return
+    cityYawTarget-=(event.clientX-dragging.x)*.008
+    dragging.x=event.clientX
+  })
+  const end=event=>{if(dragging?.id===event.pointerId) dragging=null}
+  canvas.addEventListener('pointerup',end)
+  canvas.addEventListener('pointercancel',end)
+  canvas.addEventListener('wheel',event=>{
+    if(!activeCity) return
+    event.preventDefault()
+    cityZoomTarget=Math.min(1.9,Math.max(.55,cityZoomTarget*Math.exp(event.deltaY*.0012)))
+  },{passive:false})
+  addEventListener('keydown',event=>{
+    if(!activeCity||event.altKey||event.metaKey||event.ctrlKey||event.target.closest?.('dialog,input,textarea')) return
+    if(event.code==='KeyQ') cityYawTarget+=Math.PI/4
+    else if(event.code==='KeyR') cityYawTarget-=Math.PI/4
+  })
+}
 const cityLook=new Vector3()
 
 function material(color, flat = false) {
@@ -374,7 +404,10 @@ export function showStreet() {
 
 function drawCity(data,ratio) {
   const {city,x,z,ride,heading,frame,clock}=data
-  const width=Math.max(104,ratio*62)
+  const ease=night.matches?1:.14
+  cityYaw+=(cityYawTarget-cityYaw)*ease
+  cityZoom+=(cityZoomTarget-cityZoom)*ease
+  const width=Math.max(104,ratio*62)*cityZoom
   activeCity.root.visible=true
   outer.group.visible=false
   inner.group.visible=false
@@ -399,7 +432,8 @@ function drawCity(data,ratio) {
   if(!cityCameraReady||night.matches) cityCamera.copy(cityLook)
   else cityCamera.lerp(cityLook,ride?.23:.19)
   cityCameraReady=true
-  camera.position.copy(cityOffset).add(cityCamera)
+  cityView.copy(cityOffset).applyAxisAngle(camera.up,cityYaw)
+  camera.position.copy(cityView).add(cityCamera)
   camera.lookAt(cityCamera)
   camera.left=-width/2
   camera.right=width/2

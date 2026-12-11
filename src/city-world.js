@@ -119,9 +119,11 @@ function distanceToSegment(x,z,[a,b,c,d]) {
   return Math.hypot(x-a-t*dx,z-b-t*dz)
 }
 
+// Roads only: the traveler keeps to streets, paths and their sidewalks, plus landmark plazas.
+const walkWidths=[.68,1.9,2.7,3.5,4.7]
 export function walkable(city,x,z) {
-  if(districtAt(city,x,z)) return true
-  return localRoads(city,x,z).some(road=>road[4]<5&&distanceToSegment(x,z,road)<6)
+  if(city.landmarks.some(point=>distance(x,z,point)<9)) return true
+  return localRoads(city,x,z).some(road=>road[4]<5&&distanceToSegment(x,z,road)<walkWidths[road[4]]*.5+1.35)
 }
 
 export function routesAt(city,x,z,radius=15) {
